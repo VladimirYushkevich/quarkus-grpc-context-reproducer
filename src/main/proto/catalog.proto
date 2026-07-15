@@ -1,0 +1,31 @@
+syntax = "proto3";
+
+option java_multiple_files = true;
+option java_package = "org.acme.reproducer.grpc";
+option java_outer_classname = "CatalogProto";
+
+package reproducer;
+
+service CatalogService {
+  rpc CreateTable(CreateTableRequest) returns (CreateTableReply);
+}
+
+service StorageManagerService {
+  rpc GetStorage(GetStorageRequest) returns (GetStorageReply);
+}
+
+message CreateTableRequest {
+  bool fork_storage_call = 1;
+}
+
+message CreateTableReply {
+  string message = 1;
+}
+
+message GetStorageRequest {
+  string name = 1;
+}
+
+message GetStorageReply {
+  string location = 1;
+}
