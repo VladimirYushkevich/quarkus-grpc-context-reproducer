@@ -18,6 +18,7 @@ public class StorageManagerServiceClient {
   }
 
   private GetStorageReply loadStorageConfig(String name) {
+    // Mirrors DCS: the blocking stub inherits Context.current().
     return StorageManagerServiceGrpc.newBlockingStub(storageManagerChannel)
         .getStorage(GetStorageRequest.newBuilder().setName(name).build());
   }

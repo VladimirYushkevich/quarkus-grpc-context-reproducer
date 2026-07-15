@@ -29,11 +29,13 @@ public class CatalogGrpcService extends CatalogServiceGrpc.CatalogServiceImplBas
       CreateTableRequest request, StreamObserver<CreateTableReply> responseObserver) {
     results.markStarted(currentContextState());
     responseObserver.onNext(CreateTableReply.newBuilder().setMessage("completed").build());
+    // The downstream call intentionally starts after the inbound gRPC response is completed.
     responseObserver.onCompleted();
     callStorageManager(request.getForkStorageCall());
   }
 
   private void callStorageManager(boolean forkStorageCall) {
+    // This is the context that the storage-manager blocking stub will inherit.
     ContextState beforeStorageCall = currentContextState();
     Runnable storageCall =
         () -> {
@@ -59,9 +61,10 @@ public class CatalogGrpcService extends CatalogServiceGrpc.CatalogServiceImplBas
         };
 
     if (forkStorageCall) {
+      // Control case: fork() prevents inheriting the completed server-call context.
       Context.current().fork().run(storageCall);
     } else {
-        storageCall.run();
+      storageCall.run();
     }
   }
 
