@@ -5,9 +5,11 @@ import org.acme.reproducer.grpc.GetStorageRequest;
 import org.acme.reproducer.grpc.StorageManagerService;
 
 import io.quarkus.grpc.GrpcService;
+import io.smallrye.common.annotation.Blocking;
 import io.smallrye.mutiny.Uni;
 
 @GrpcService
+@Blocking
 public class StorageManagerGrpcService implements StorageManagerService {
   @Override
   public Uni<GetStorageReply> getStorage(GetStorageRequest request) {

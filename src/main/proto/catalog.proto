@@ -6,20 +6,8 @@ option java_outer_classname = "CatalogProto";
 
 package reproducer;
 
-service CatalogService {
-  rpc CreateTable(CreateTableRequest) returns (CreateTableReply);
-}
-
 service StorageManagerService {
   rpc GetStorage(GetStorageRequest) returns (GetStorageReply);
-}
-
-message CreateTableRequest {
-  bool fork_storage_call = 1;
-}
-
-message CreateTableReply {
-  string message = 1;
 }
 
 message GetStorageRequest {

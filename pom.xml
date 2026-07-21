@@ -41,6 +41,16 @@
       <artifactId>quarkus-rest</artifactId>
     </dependency>
     <dependency>
+      <groupId>io.spiffe</groupId>
+      <artifactId>java-spiffe-core</artifactId>
+      <version>0.8.15</version>
+    </dependency>
+    <dependency>
+      <groupId>io.spiffe</groupId>
+      <artifactId>grpc-netty-linux</artifactId>
+      <version>0.8.15</version>
+    </dependency>
+    <dependency>
       <groupId>io.quarkus</groupId>
       <artifactId>quarkus-junit</artifactId>
       <scope>test</scope>

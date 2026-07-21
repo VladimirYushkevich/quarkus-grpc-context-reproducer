@@ -1,39 +1,48 @@
 package org.acme.reproducer;
 
-import java.time.Duration;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.TimeUnit;
+import io.grpc.Context;
+import io.smallrye.common.vertx.VertxContext;
+import io.vertx.core.Vertx;
 
-import jakarta.enterprise.context.ApplicationScoped;
-
-@ApplicationScoped
 public class StorageCallResults {
-  private volatile CompletableFuture<ContextState> started = new CompletableFuture<>();
-  private volatile CompletableFuture<StorageCallResult> completed = new CompletableFuture<>();
+  private static final String GRPC_CONTEXT = "GRPC_CONTEXT";
 
-  public void reset() {
-    started = new CompletableFuture<>();
-    completed = new CompletableFuture<>();
+  private StorageCallResults() {}
+
+  public static ContextState currentContextState() {
+    Context current = Context.current();
+    io.vertx.core.Context vertxContext = Vertx.currentContext();
+    Context vertxGrpcContext = vertxContext == null ? null : vertxContext.getLocal(GRPC_CONTEXT);
+    return new ContextState(
+        VertxContext.isOnDuplicatedContext(),
+        identity(vertxContext),
+        identity(current),
+        current == Context.ROOT,
+        current.isCancelled(),
+        identity(vertxGrpcContext),
+        vertxGrpcContext == current,
+        vertxGrpcContext != null && vertxGrpcContext.isCancelled());
   }
-
-  public void markStarted(ContextState contextState) {
-    started.complete(contextState);
-  }
-
-  public ContextState awaitStarted(Duration timeout) throws Exception {
-    return started.get(timeout.toMillis(), TimeUnit.MILLISECONDS);
-  }
-
-  public void record(StorageCallResult result) {
-    completed.complete(result);
-  }
-
-  public StorageCallResult awaitCompleted(Duration timeout) throws Exception {
-    return completed.get(timeout.toMillis(), TimeUnit.MILLISECONDS);
-  }
-
-  public record ContextState(boolean duplicatedContext, boolean wasRoot, boolean cancelled) {}
 
   public record StorageCallResult(
-      boolean succeeded, ContextState beforeStorageCall, String status, String message) {}
+      String callName,
+      boolean succeeded,
+      ContextState beforeStorageCall,
+      ContextState afterStorageCall,
+      String status,
+      String message) {}
+
+  public record ContextState(
+      boolean duplicatedContext,
+      String vertxContextId,
+      String currentContextId,
+      boolean currentWasRoot,
+      boolean currentCancelled,
+      String vertxGrpcContextId,
+      boolean vertxGrpcContextSameAsCurrent,
+      boolean vertxGrpcContextCancelled) {}
+
+  private static String identity(Object value) {
+    return value == null ? "null" : Integer.toHexString(System.identityHashCode(value));
+  }
 }

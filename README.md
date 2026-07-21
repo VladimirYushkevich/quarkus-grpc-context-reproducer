@@ -1,8 +1,8 @@
 # Quarkus gRPC Context Reproducer
 
-This is a small Quarkus Maven project that reproduces an outbound gRPC call
-failing because it inherits the current gRPC `Context` from a just-completed
-server-side gRPC response on a Vert.x duplicated context.
+This is a small Quarkus Maven project that reproduces a normal outbound gRPC
+blocking stub call failing because it inherits a stale cancelled gRPC
+`Context` from Vert.x duplicated-context local storage.
 
 It uses Quarkus `3.37.3`.
 
@@ -10,32 +10,52 @@ It uses Quarkus `3.37.3`.
 
 The app contains:
 
-- A REST endpoint: `/reproducer/after-return`
-- A gRPC `CatalogService`, simulating an API service such as a catalog server
+- A REST endpoint: `/reproducer/load-table`
 - A gRPC `StorageManagerService`, simulating a downstream dependency
+- A `StorageManagerServiceClient`, using a generated blocking stub like a
+  typical service-to-service client
+- A fake implementation of SPIFFE's real `SpiffeWorkloadAPI` gRPC service
+- A `SpiffeWorkloadApiClient`, using the actual
+  `io.spiffe.workloadapi.DefaultWorkloadApiClient.fetchJwtSvid(...)` method
 
-The `/reproducer/after-return` endpoint:
+The `/reproducer/load-table` endpoint models a single REST request:
 
-1. Starts a real gRPC client call to `CatalogService/CreateTable`.
-2. The catalog gRPC handler starts on a Vert.x duplicated context.
-3. The catalog gRPC handler sends `onNext(...)` and `onCompleted()` to complete
-   the `CreateTable` response.
-4. The same handler then calls the simulated `StorageManagerService` using a
-   real outbound gRPC client.
+1. Call `StorageManagerService/GetStorage` normally. It succeeds.
+2. Fetch a JWT-SVID through `DefaultWorkloadApiClient.fetchJwtSvid(...)`. This
+   runs a blocking unary gRPC call under `Context.current().withCancellation()`,
+   then closes the cancellable context, which is equivalent to `cancel(null)`.
+3. Continue the same REST request and call `StorageManagerService/GetStorage`
+   normally again.
 
-On the affected behavior, after the catalog gRPC response is completed,
-`Context.current()` on the same duplicated Vert.x context is no longer
-`Context.ROOT`. The storage-manager client call inherits that gRPC context and
-fails with:
+The fake Workload API returns a syntactically valid JWT-SVID, but the client code
+is the real SPIFFE Java client. Under normal gRPC context storage,
+`cancellableContext.call(...)` detaches back to the previous context before
+`close()` cancels the child context. With Quarkus gRPC context storage on a
+Vert.x duplicated context, the restore to `Context.ROOT` can leave the child
+context in `GRPC_CONTEXT`. When the try-with-resources block closes it, Vert.x
+local storage points to a cancelled gRPC context with null cancellation cause.
+
+After step 2, `Context.current()` is a cancelled non-root context and Vert.x
+local storage has the same value under `GRPC_CONTEXT`:
+
+```text
+currentWasRoot=false
+currentCancelled=true
+vertxGrpcContextSameAsCurrent=true
+vertxGrpcContextCancelled=true
+```
+
+The following normal blocking stub call inherits that stale cancelled context and
+fails immediately:
 
 ```text
 CANCELLED: io.grpc.Context was cancelled without error
 ```
 
-The fork variant calls `/reproducer/after-return?fork=true`. It performs the same
-catalog gRPC call and storage-manager call, but wraps the downstream call in
-`Context.current().fork().run(...)`. That downstream call succeeds because it no
-longer inherits cancellation from the current gRPC context.
+The `/reproducer/load-table-with-fork` endpoint performs the same sequence, but
+wraps each storage-manager call in `Context.current().fork()`. Those calls
+succeed because they do not inherit cancellation from the stale current gRPC
+context.
 
 ## Run
 
@@ -58,9 +78,9 @@ mvn quarkus:dev
 Then, in another terminal:
 
 ```bash
-curl -i http://localhost:8080/reproducer/after-return
-curl -i 'http://localhost:8080/reproducer/after-return?fork=true'
+curl -i http://localhost:8080/reproducer/load-table
+curl -i http://localhost:8080/reproducer/load-table-with-fork
 ```
 
-The first request returns HTTP 500 and logs the downstream gRPC stacktrace in the
-`quarkus:dev` terminal. The fork variant returns HTTP 200.
+The first request returns HTTP 500 and logs the downstream gRPC stack trace in
+the `quarkus:dev` terminal. The fork variant returns HTTP 200.

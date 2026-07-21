@@ -10,36 +10,36 @@ import io.quarkus.test.junit.QuarkusTest;
 @QuarkusTest
 class ReproducerResourceTest {
   @Test
-  void storageManagerCallFailsAfterCompletedCatalogGrpcResponse() {
+  void repeatedStorageManagerCallsCanInheritCancelledGrpcContextInOneRestRequest() {
     given()
         .when()
-        .get("/reproducer/after-return")
+        .get("/reproducer/load-table")
         .then()
         .statusCode(500)
-        .body(containsString("catalogCallDuplicatedContext=true"))
-        .body(containsString("catalogCallCancelledAtStart=false"))
-        .body(containsString("beforeStorageCallDuplicatedContext=true"))
-        .body(containsString("beforeStorageCallWasRoot=false"))
-        .body(containsString("beforeStorageCallCancelled=false"))
-        .body(containsString("storageCallSucceeded=false"))
-        .body(containsString("storageCallStatus=CANCELLED"))
+        .body(containsString("call=before-svid"))
+        .body(containsString("status=OK"))
+        .body(containsString("svidTokenStatus=OK"))
+        .body(containsString("call=after-svid"))
+        .body(containsString("before.currentWasRoot=false"))
+        .body(containsString("before.currentCancelled=true"))
+        .body(containsString("before.vertxGrpcContextSameAsCurrent=true"))
+        .body(containsString("before.vertxGrpcContextCancelled=true"))
+        .body(containsString("status=CANCELLED"))
         .body(containsString("CANCELLED: io.grpc.Context was cancelled without error"));
   }
 
   @Test
-  void forkedStorageManagerCallUsesIndependentContextAfterCompletedCatalogGrpcResponse() {
+  void forkedStorageManagerCallsUseIndependentContextInOneRestRequest() {
     given()
-        .queryParam("fork", true)
         .when()
-        .get("/reproducer/after-return")
+        .get("/reproducer/load-table-with-fork")
         .then()
         .statusCode(200)
-        .body(containsString("catalogCallDuplicatedContext=true"))
-        .body(containsString("beforeStorageCallDuplicatedContext=true"))
-        .body(containsString("beforeStorageCallWasRoot=false"))
-        .body(containsString("beforeStorageCallCancelled=false"))
-        .body(containsString("storageCallSucceeded=true"))
-        .body(containsString("storageCallStatus=OK"))
-        .body(containsString("s3://bucket/table-location"));
+        .body(containsString("call=before-svid"))
+        .body(containsString("svidTokenStatus=OK"))
+        .body(containsString("call=after-svid"))
+        .body(containsString("succeeded=true"))
+        .body(containsString("status=OK"))
+        .body(containsString("s3://bucket/after-svid"));
   }
 }
