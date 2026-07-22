@@ -16,10 +16,10 @@ class ReproducerResourceTest {
         .get("/reproducer/load-table")
         .then()
         .statusCode(500)
-        .body(containsString("call=before-svid"))
+        .body(containsString("call=before-token"))
         .body(containsString("status=OK"))
-        .body(containsString("svidTokenStatus=OK"))
-        .body(containsString("call=after-svid"))
+        .body(containsString("tokenStatus=OK"))
+        .body(containsString("call=after-token"))
         .body(containsString("before.currentWasRoot=false"))
         .body(containsString("before.currentCancelled=true"))
         .body(containsString("before.vertxGrpcContextSameAsCurrent=true"))
@@ -35,11 +35,11 @@ class ReproducerResourceTest {
         .get("/reproducer/load-table-with-fork")
         .then()
         .statusCode(200)
-        .body(containsString("call=before-svid"))
-        .body(containsString("svidTokenStatus=OK"))
-        .body(containsString("call=after-svid"))
+        .body(containsString("call=before-token"))
+        .body(containsString("tokenStatus=OK"))
+        .body(containsString("call=after-token"))
         .body(containsString("succeeded=true"))
         .body(containsString("status=OK"))
-        .body(containsString("s3://bucket/after-svid"));
+        .body(containsString("s3://bucket/after-token"));
   }
 }

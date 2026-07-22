@@ -14,26 +14,26 @@ The app contains:
 - A gRPC `StorageManagerService`, simulating a downstream dependency
 - A `StorageManagerServiceClient`, using a generated blocking stub like a
   typical service-to-service client
-- A fake implementation of SPIFFE's real `SpiffeWorkloadAPI` gRPC service
-- A `SpiffeWorkloadApiClient`, using the actual
-  `io.spiffe.workloadapi.DefaultWorkloadApiClient.fetchJwtSvid(...)` method
+- A gRPC `TokenService`, simulating another downstream dependency
+- A `TokenServiceClient`, using a generated blocking stub inside
+  `Context.current().withCancellation()`
 
 The `/reproducer/load-table` endpoint models a single REST request:
 
 1. Call `StorageManagerService/GetStorage` normally. It succeeds.
-2. Fetch a JWT-SVID through `DefaultWorkloadApiClient.fetchJwtSvid(...)`. This
-   runs a blocking unary gRPC call under `Context.current().withCancellation()`,
-   then closes the cancellable context, which is equivalent to `cancel(null)`.
+2. Fetch a token through `TokenService/FetchToken`. The client intentionally
+   runs this normal blocking unary gRPC call under
+   `Context.current().withCancellation()`, then closes the cancellable context,
+   which is equivalent to `cancel(null)`.
 3. Continue the same REST request and call `StorageManagerService/GetStorage`
    normally again.
 
-The fake Workload API returns a syntactically valid JWT-SVID, but the client code
-is the real SPIFFE Java client. Under normal gRPC context storage,
-`cancellableContext.call(...)` detaches back to the previous context before
-`close()` cancels the child context. With Quarkus gRPC context storage on a
-Vert.x duplicated context, the restore to `Context.ROOT` can leave the child
-context in `GRPC_CONTEXT`. When the try-with-resources block closes it, Vert.x
-local storage points to a cancelled gRPC context with null cancellation cause.
+Under normal gRPC context storage, `cancellableContext.call(...)` detaches back
+to the previous context before `close()` cancels the child context. With Quarkus
+gRPC context storage on a Vert.x duplicated context, the restore to
+`Context.ROOT` can leave the child context in `GRPC_CONTEXT`. When the
+try-with-resources block closes it, Vert.x local storage points to a cancelled
+gRPC context with null cancellation cause.
 
 After step 2, `Context.current()` is a cancelled non-root context and Vert.x
 local storage has the same value under `GRPC_CONTEXT`:

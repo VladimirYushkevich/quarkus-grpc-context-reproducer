@@ -21,7 +21,7 @@ public class ReproducerResource {
   private static final Logger LOGGER = Logger.getLogger(ReproducerResource.class);
 
   @Inject StorageManagerServiceClient storageManagerServiceClient;
-  @Inject SpiffeWorkloadApiClient spiffeWorkloadApiClient;
+  @Inject TokenServiceClient tokenServiceClient;
 
   @GET
   @Path("/load-table")
@@ -29,15 +29,15 @@ public class ReproducerResource {
   public Response loadTableLikeStorageCredentialFlow() {
     StringBuilder result = new StringBuilder();
 
-    StorageCallResult beforeSvid = callStorageManager("before-svid");
-    appendResult(result, beforeSvid);
+    StorageCallResult beforeToken = callStorageManager("before-token");
+    appendResult(result, beforeToken);
 
-    appendSvidTokenFetch(result);
+    appendTokenFetch(result);
 
-    StorageCallResult afterSvid = callStorageManager("after-svid");
-    appendResult(result, afterSvid);
+    StorageCallResult afterToken = callStorageManager("after-token");
+    appendResult(result, afterToken);
 
-    return Response.status(afterSvid.succeeded() ? 200 : 500).entity(result.toString()).build();
+    return Response.status(afterToken.succeeded() ? 200 : 500).entity(result.toString()).build();
   }
 
   @GET
@@ -46,15 +46,15 @@ public class ReproducerResource {
   public Response loadTableLikeStorageCredentialFlowWithFork() {
     StringBuilder result = new StringBuilder();
 
-    StorageCallResult beforeSvid = callStorageManagerWithFork("before-svid");
-    appendResult(result, beforeSvid);
+    StorageCallResult beforeToken = callStorageManagerWithFork("before-token");
+    appendResult(result, beforeToken);
 
-    appendSvidTokenFetch(result);
+    appendTokenFetch(result);
 
-    StorageCallResult afterSvid = callStorageManagerWithFork("after-svid");
-    appendResult(result, afterSvid);
+    StorageCallResult afterToken = callStorageManagerWithFork("after-token");
+    appendResult(result, afterToken);
 
-    return Response.status(afterSvid.succeeded() ? 200 : 500).entity(result.toString()).build();
+    return Response.status(afterToken.succeeded() ? 200 : 500).entity(result.toString()).build();
   }
 
   private StorageCallResult callStorageManager(String callName) {
@@ -109,23 +109,23 @@ public class ReproducerResource {
     result.append("message=").append(call.message()).append('\n');
   }
 
-  private void appendSvidTokenFetch(StringBuilder result) {
+  private void appendTokenFetch(StringBuilder result) {
     ContextState before = currentContextState();
     try {
       result
           .append('\n')
-          .append("svidToken=")
-          .append(spiffeWorkloadApiClient.fetchJwtSvid("sts.amazonaws.com"))
+          .append("token=")
+          .append(tokenServiceClient.fetchToken("example"))
           .append('\n');
-      result.append("svidTokenStatus=OK").append('\n');
+      result.append("tokenStatus=OK").append('\n');
     } catch (Exception exception) {
       Status status = Status.fromThrowable(exception);
-      result.append('\n').append("svidTokenStatus=").append(status.getCode().name()).append('\n');
-      result.append("svidTokenMessage=").append(exception.getMessage()).append('\n');
+      result.append('\n').append("tokenStatus=").append(status.getCode().name()).append('\n');
+      result.append("tokenMessage=").append(exception.getMessage()).append('\n');
     }
     ContextState after = currentContextState();
-    appendContext(result, "svidToken.before", before);
-    appendContext(result, "svidToken.after", after);
+    appendContext(result, "token.before", before);
+    appendContext(result, "token.after", after);
   }
 
   private static void appendContext(StringBuilder result, String prefix, ContextState context) {

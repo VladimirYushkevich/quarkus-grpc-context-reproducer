@@ -10,10 +10,22 @@ service StorageManagerService {
   rpc GetStorage(GetStorageRequest) returns (GetStorageReply);
 }
 
+service TokenService {
+  rpc FetchToken(FetchTokenRequest) returns (FetchTokenReply);
+}
+
 message GetStorageRequest {
   string name = 1;
 }
 
 message GetStorageReply {
   string location = 1;
+}
+
+message FetchTokenRequest {
+  string audience = 1;
+}
+
+message FetchTokenReply {
+  string token = 1;
 }
